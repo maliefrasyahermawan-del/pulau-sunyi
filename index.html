@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pulau Sunyi — Open World Ringan</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- ---------------------------------------------------------------- HUD -->
+  <div id="hud">
+    <div class="hud-left">
+      <div class="chip" id="chip-time">🕓 <span id="hud-time">06:00</span></div>
+      <div class="chip" id="chip-weapon">✊ <span id="hud-weapon">Tangan Kosong</span></div>
+      <div class="chip" id="chip-fps">FPS <span id="hud-fps">60</span></div>
+    </div>
+    <canvas id="minimap"></canvas>
+  </div>
+
+  <div id="crosshair"></div>
+
+  <div id="prompt"><kbd>E</kbd> <span id="prompt-text"></span></div>
+
+  <div id="dialog">
+    <div id="dialog-name">Pak Darto</div>
+    <p id="dialog-text"></p>
+    <div id="dialog-hint"><kbd>E</kbd> lanjut · <kbd>Esc</kbd> tutup</div>
+  </div>
+
+  <div id="toast"></div>
+
+  <!-- ----------------------------------------------------------- Loading -->
+  <div id="loading">
+    <div class="spinner"></div>
+    <p id="loading-text">Membangun pulau…</p>
+  </div>
+
+  <script>
+    // Surface startup failures on the loading screen instead of a blank page.
+    window.addEventListener("error", (e) => {
+      const el = document.getElementById("loading-text");
+      if (el) el.textContent = "Gagal memuat: " + (e.message || e.error);
+      document.querySelector("#loading .spinner")?.remove();
+    });
+  </script>
+
+  <!-- -------------------------------------------------------------- Menu -->
+  <div id="overlay" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <h1 id="menu-title">PULAU SUNYI</h1>
+        <p id="menu-sub">Open world kecil yang ringan — satu pulau, satu rumah, satu penghuni.</p>
+      </div>
+
+      <nav class="tabs">
+        <button class="tab is-active" data-tab="kontrol">Kontrol</button>
+        <button class="tab" data-tab="grafik">Grafik</button>
+        <button class="tab" data-tab="suara">Suara &amp; Mouse</button>
+      </nav>
+
+      <div class="tab-body">
+        <!-- Kontrol -->
+        <section class="pane is-active" data-pane="kontrol">
+          <ul class="keys">
+            <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>Bergerak</span></li>
+            <li><kbd>Shift</kbd> <span>Lari</span></li>
+            <li><kbd>Space</kbd> <span>Lompat</span></li>
+            <li><kbd>Klik Kiri</kbd> <span>Tinju / Ayun pedang</span></li>
+            <li><kbd>E</kbd> <span>Ambil barang &amp; bicara</span></li>
+            <li><kbd>F</kbd> <span>Lihat peta besar</span></li>
+            <li><kbd>Esc</kbd> <span>Menu jeda</span></li>
+          </ul>
+        </section>
+
+        <!-- Grafik -->
+        <section class="pane" data-pane="grafik">
+          <div class="row">
+            <label>Kualitas</label>
+            <div class="segmented" id="quality-seg">
+              <button data-quality="rendah">Rendah</button>
+              <button data-quality="sedang">Sedang</button>
+              <button data-quality="tinggi">Tinggi</button>
+              <button data-quality="ultra">Ultra</button>
+            </div>
+          </div>
+
+          <div class="row">
+            <label for="opt-fov">Bidang Pandang <b id="val-fov">75°</b></label>
+            <input type="range" id="opt-fov" min="60" max="100" step="1" value="75" />
+          </div>
+
+          <div class="row">
+            <label for="opt-render">Skala Resolusi <b id="val-render">100%</b></label>
+            <input type="range" id="opt-render" min="0.5" max="1" step="0.05" value="1" />
+          </div>
+
+          <label class="check"><input type="checkbox" id="opt-adaptive" checked /><span>Resolusi adaptif (auto turunkan saat berat)</span></label>
+          <label class="check"><input type="checkbox" id="opt-shadows" checked /><span>Bayangan</span></label>
+          <label class="check"><input type="checkbox" id="opt-grass" checked /><span>Rumput &amp; dedaunan</span></label>
+          <label class="check"><input type="checkbox" id="opt-fps" checked /><span>Tampilkan FPS</span></label>
+        </section>
+
+        <!-- Suara & Mouse -->
+        <section class="pane" data-pane="suara">
+          <div class="row">
+            <label for="opt-sens">Sensitivitas Mouse <b id="val-sens">2.2</b></label>
+            <input type="range" id="opt-sens" min="0.5" max="6" step="0.1" value="2.2" />
+          </div>
+          <div class="row">
+            <label for="opt-vol">Volume Efek <b id="val-vol">60%</b></label>
+            <input type="range" id="opt-vol" min="0" max="1" step="0.05" value="0.6" />
+          </div>
+          <div class="row">
+            <label for="opt-music">Volume Musik <b id="val-music">50%</b></label>
+            <input type="range" id="opt-music" min="0" max="1" step="0.05" value="0.5" />
+          </div>
+          <label class="check"><input type="checkbox" id="opt-music-on" checked /><span>Musik latar</span></label>
+          <label class="check"><input type="checkbox" id="opt-invert" /><span>Balik sumbu Y</span></label>
+          <p class="note">Semua suara — termasuk musik latar — dibuat langsung di browser (Web Audio), tanpa file audio, jadi tetap ringan.</p>
+        </section>
+      </div>
+
+      <div class="panel-foot">
+        <button id="btn-primary" class="primary">MULAI</button>
+        <button id="btn-respawn" class="ghost" hidden>Kembali ke Titik Awal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- --------------------------------------------------------- Big map -->
+  <div id="bigmap" hidden>
+    <canvas id="bigmap-canvas"></canvas>
+    <div class="bigmap-hint"><kbd>F</kbd> tutup peta</div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
